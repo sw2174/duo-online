@@ -1394,8 +1394,13 @@ function handleContinueDenied(m) {
 // NATIVE_REWARDED_AD_ID + AndroidManifest'teki APPLICATION_ID'yi kendi AdMob
 // hesabınızın gerçek kimlikleriyle değiştirin. ---
 const AD_TAG_URL = 'https://pubads.g.doubleclick.net/gampad/ads?sz=640x480&iu=/21775744923/external/vmap_ad_samples&ciu_szs=300x250&impl=s&gdfp_req=1&env=vp&output=vast&unviewed_position_start=1&cust_params=deployment%3Ddevsite%26sample_ar%3Dpremidpostpod&cmsid=496&vid=short_onecue&correlator=';
-// Google'ın resmi herkese açık TEST ödüllü reklam birimi kimliği (Android).
-const NATIVE_REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917';
+// Gerçek ödüllü reklam birimi kimliği (DuoClock Games AdMob hesabı).
+const NATIVE_REWARDED_AD_ID = 'ca-app-pub-3454482363644410/6647054307';
+// ÖNEMLİ: Yayına (Play Store'da gerçek kullanıcılara) çıkmadan HEMEN ÖNCE aşağıdaki
+// isTesting: true satırlarını false yapın — aksi halde gerçek kullanıcılarda bile
+// test reklamları gösterilir ve gerçek reklam geliri oluşmaz. Geliştirme/test
+// sırasında (emülatör/gerçek cihazda siz test ederken) true kalmalı — gerçek
+// kimlikle isTesting:false istek atmak hesabınızın askıya alınmasına yol açabilir.
 
 let adDisplayContainer = null, adsLoader = null, adsManager = null;
 let currentAdDone = null, currentAdFail = null;

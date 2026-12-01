@@ -28,11 +28,10 @@
 
         </activity>
 
-        <!-- Google'ın herkese açık TEST AdMob Uygulama Kimliği. Gerçek gelir için kendi
-             AdMob hesabınızdaki uygulama kimliğiyle değiştirin. -->
+        <!-- Gerçek AdMob Uygulama Kimliği (DuoClock Games hesabı). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-3454482363644410~8885158657" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
