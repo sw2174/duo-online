@@ -1394,8 +1394,8 @@ function handleContinueDenied(m) {
 // NATIVE_REWARDED_AD_ID + AndroidManifest'teki APPLICATION_ID'yi kendi AdMob
 // hesabınızın gerçek kimlikleriyle değiştirin. ---
 const AD_TAG_URL = 'https://pubads.g.doubleclick.net/gampad/ads?sz=640x480&iu=/21775744923/external/vmap_ad_samples&ciu_szs=300x250&impl=s&gdfp_req=1&env=vp&output=vast&unviewed_position_start=1&cust_params=deployment%3Ddevsite%26sample_ar%3Dpremidpostpod&cmsid=496&vid=short_onecue&correlator=';
-// Google'ın resmi herkese açık TEST ödüllü reklam birimi kimliği (Android).
-const NATIVE_REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917';
+// Gerçek AdMob ödüllü reklam birimi kimliği (Android, "Duo Grid").
+const NATIVE_REWARDED_AD_ID = 'ca-app-pub-5683711294456515/5192634690';
 
 let adDisplayContainer = null, adsLoader = null, adsManager = null;
 let currentAdDone = null, currentAdFail = null;
@@ -1408,7 +1408,7 @@ function isNativeApp() {
 let nativeAdMobReady = false, nativeAdRewardEarned = false, nativeAdListenersAdded = false;
 if (isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
   const AdMobPlugin = window.Capacitor.Plugins.AdMob;
-  AdMobPlugin.initialize({ initializeForTesting: true })
+  AdMobPlugin.initialize({ initializeForTesting: false })
     .then(() => {
       nativeAdMobReady = true;
       if (nativeAdListenersAdded) return;
@@ -1432,7 +1432,7 @@ async function showNativeRewardedAd() {
   const AdMobPlugin = window.Capacitor.Plugins.AdMob;
   nativeAdRewardEarned = false;
   try {
-    await AdMobPlugin.prepareRewardVideoAd({ adId: NATIVE_REWARDED_AD_ID, isTesting: true });
+    await AdMobPlugin.prepareRewardVideoAd({ adId: NATIVE_REWARDED_AD_ID, isTesting: false });
     await AdMobPlugin.showRewardVideoAd();
     // Sonuç (ödül verilsin mi) yukarıdaki onRewardedVideoAdReward/Dismissed dinleyicilerinde karara bağlanır.
   } catch (e) {

@@ -28,11 +28,10 @@
 
         </activity>
 
-        <!-- Google'ın herkese açık TEST AdMob Uygulama Kimliği. Gerçek gelir için kendi
-             AdMob hesabınızdaki uygulama kimliğiyle değiştirin. -->
+        <!-- Gerçek AdMob Uygulama Kimliği ("Duo Grid"). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-5683711294456515~2239168293" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
