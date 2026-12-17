@@ -38,9 +38,15 @@ const BOT_FALLBACK_MAX_MS = 9000;
 const BOT_MOVE_DELAY_MIN_MS = 700;
 const BOT_MOVE_DELAY_MAX_MS = 2200;
 const BOT_NAMES = [
+  // Türkçe
   'Ahmet34', 'ElifB', 'CanK', 'Zeynep91', 'BurakTR', 'Mertcan', 'SimgeAy',
   'Oguzhan7', 'DeryaK', 'Emre_35', 'BuseG', 'Kaann', 'Yusuf41', 'Ipek07',
   'Tolgahan', 'NazliK', 'Volkan81', 'SudeAslan', 'Hakann', 'Gamzeyy',
+  // Uluslararası (uygulama 178 ülkede yayınlandığı için karışık isim havuzu)
+  'JakeM', 'Sophie_22', 'CarlosR', 'EmmaW', 'LucasB', 'MiaJ', 'DavidK99',
+  'OliviaP', 'MatteoV', 'AnnaS', 'JohnD77', 'IsabellaC', 'RyanT', 'LunaG',
+  'AndreiP', 'YukiH', 'PriyaS', 'OmarF', 'NatashaR', 'LiamO', 'ChloeB',
+  'DiegoM', 'HannaK', 'KevinL88', 'MariaF', 'AlexN', 'Fatima_K', 'TomH',
 ];
 
 // Mağazadaki Coin paketleri: id -> {coins, price, priceCents}. priceCents, Stripe
