@@ -30,6 +30,19 @@ const MOVE_TIME_MS = 15000; // her hamle için süre — dolarsa oyuncu maçı/o
 const SOLO_BONUS_MULTIPLIER = 1.5;
 const REFERRAL_REWARD = 100; // davet kodunla kayıt olan arkadaş üye olunca davet edene verilir
 
+// --- 1v1 kuyruğunda gerçek rakip bulunamazsa devreye giren görünmez bot ---
+// Kullanıcıya asla "bot" olarak belli edilmez; gerçek bir oyuncu gibi rastgele
+// bir isimle eşleşir, insansı bir tempoda hamle yapar ve sıkışırsa "pes eder".
+const BOT_FALLBACK_MIN_MS = 5000;
+const BOT_FALLBACK_MAX_MS = 9000;
+const BOT_MOVE_DELAY_MIN_MS = 700;
+const BOT_MOVE_DELAY_MAX_MS = 2200;
+const BOT_NAMES = [
+  'Ahmet34', 'ElifB', 'CanK', 'Zeynep91', 'BurakTR', 'Mertcan', 'SimgeAy',
+  'Oguzhan7', 'DeryaK', 'Emre_35', 'BuseG', 'Kaann', 'Yusuf41', 'Ipek07',
+  'Tolgahan', 'NazliK', 'Volkan81', 'SudeAslan', 'Hakann', 'Gamzeyy',
+];
+
 // Mağazadaki Coin paketleri: id -> {coins, price, priceCents}. priceCents, Stripe
 // Checkout'ta gerçek tahsilat için kullanılır (EUR cinsinden kuruş). Miktar her
 // zaman buradan okunur, istemciden/Stripe metadata'sından gelen değere güvenilmez.
@@ -299,6 +312,8 @@ function endMatch(match, reason, winnerWs, loserWs) {
   if (!match || match.ended) return;
   match.ended = true;
   if (match.stuckTimer) { clearTimeout(match.stuckTimer); match.stuckTimer = null; }
+  if (match.botMoveTimer) { clearTimeout(match.botMoveTimer); match.botMoveTimer = null; }
+  if (match.botStuckTimer) { clearTimeout(match.botStuckTimer); match.botStuckTimer = null; }
   match.stuckPlayer = null;
   match.players.forEach(clearMoveTimer);
   if (reason === 'draw') {
@@ -341,6 +356,8 @@ function startStuck(ws) {
 // İki oyuncu arasında maç başlatır — hem rastgele eşleşme kuyruğu hem de bir
 // arkadaşın meydan okumayı kabul etmesi bu TEK fonksiyonu kullanır.
 function startMatchBetween(a, b) {
+  if (a.botTimer) { clearTimeout(a.botTimer); a.botTimer = null; }
+  if (b.botTimer) { clearTimeout(b.botTimer); b.botTimer = null; }
   a.opp = b; b.opp = a;
   // İki oyuncu da aynı taş sırasını almak için aynı seed'i kullanır, ama her biri
   // KENDİ bağımsız oyun motoruna (board/tray/skor) sahiptir — tahtaları ayrıdır.
@@ -354,14 +371,20 @@ function startMatchBetween(a, b) {
     adPending: new Map([[a, false], [b, false]]),
     stuckPlayer: null,
     stuckTimer: null,
+    botMoveTimer: null,
+    botStuckTimer: null,
     ended: false,
   };
   a.match = match; b.match = match;
   const aSnap = a.game.snapshot(), bSnap = b.game.snapshot();
   send(a, { t: 'start', opp: b.playerName, coins: a.coins, board: aSnap.board, tray: aSnap.tray, score: aSnap.score });
   send(b, { t: 'start', opp: a.playerName, coins: b.coins, board: bSnap.board, tray: bSnap.tray, score: bSnap.score });
-  startMoveTimer(a, () => { if (!a.match || a.match.ended || a.match.stuckPlayer === a) return; endMatch(a.match, 'moveTimeout', a.opp, a); });
-  startMoveTimer(b, () => { if (!b.match || b.match.ended || b.match.stuckPlayer === b) return; endMatch(b.match, 'moveTimeout', b.opp, b); });
+  // Bot katılımcı için insan hamle zaman aşımı uygulanmaz — kendi hamle döngüsü
+  // (botTakeTurn) zaten insansı bir tempoda ilerlemesini sağlar.
+  if (!a.isBot) startMoveTimer(a, () => { if (!a.match || a.match.ended || a.match.stuckPlayer === a) return; endMatch(a.match, 'moveTimeout', a.opp, a); });
+  if (!b.isBot) startMoveTimer(b, () => { if (!b.match || b.match.ended || b.match.stuckPlayer === b) return; endMatch(b.match, 'moveTimeout', b.opp, b); });
+  if (a.isBot) botTakeTurn(a, match);
+  if (b.isBot) botTakeTurn(b, match);
 }
 
 function tryMatch() {
@@ -369,6 +392,70 @@ function tryMatch() {
   while (queue.length >= 2) {
     startMatchBetween(queue.shift(), queue.shift());
   }
+}
+
+// --- görünmez bot: gerçek rakip bulunamazsa kullanılır (bkz. 'join') ---
+function pickBotName() {
+  return BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+}
+
+function createBotOpponent() {
+  return {
+    isBot: true,
+    playerName: pickBotName(),
+    opp: null,
+    match: null,
+    game: null,
+    coins: 0,
+  };
+}
+
+// Bir yerleşim seçeneğinin temizleyeceği satır/sütun sayısını (tercih için) hesaplar.
+function countClearsForOption(board, shape, r0, c0) {
+  const temp = board.map(row => row.slice());
+  shape.forEach(([r, c]) => { temp[r0 + r][c0 + c] = 1; });
+  const { fullRows, fullCols } = GameLogic.findFullLines(temp);
+  return fullRows.length + fullCols.length;
+}
+
+// Botun bir sonraki hamlesini insansı bir gecikmeyle planlar; sıkışırsa kısa bir
+// "düşünme" süresinin ardından pes eder (gerçek bir oyuncunun teslim olması gibi).
+function botTakeTurn(bot, match) {
+  if (!match || match.ended) return;
+  const snap = bot.game.snapshot();
+  const options = [];
+  snap.tray.forEach((piece, idx) => {
+    if (piece.used) return;
+    for (let r = 0; r < GameLogic.N; r++) {
+      for (let c = 0; c < GameLogic.N; c++) {
+        if (GameLogic.canPlace(snap.board, piece.shape, r, c)) {
+          options.push({ idx, r, c, clears: countClearsForOption(snap.board, piece.shape, r, c) });
+        }
+      }
+    }
+  });
+  if (options.length === 0) {
+    const delay = 2000 + Math.random() * 3000;
+    match.botStuckTimer = setTimeout(() => {
+      match.botStuckTimer = null;
+      if (!match || match.ended) return;
+      endMatch(match, 'giveup', bot.opp, bot);
+    }, delay);
+    return;
+  }
+  // %70 ihtimalle satır/sütun temizleyen bir hamle tercih edilir, yoksa rastgele
+  // seçilir — tamamen mükemmel oynamayan, insana benzer bir oyun tarzı için.
+  const clearing = options.filter(o => o.clears > 0);
+  const pool = (clearing.length > 0 && Math.random() < 0.7) ? clearing : options;
+  const choice = pool[Math.floor(Math.random() * pool.length)];
+  const delay = BOT_MOVE_DELAY_MIN_MS + Math.random() * (BOT_MOVE_DELAY_MAX_MS - BOT_MOVE_DELAY_MIN_MS);
+  match.botMoveTimer = setTimeout(() => {
+    match.botMoveTimer = null;
+    if (!match || match.ended) return;
+    const res = bot.game.place(choice.idx, choice.r, choice.c);
+    if (res.ok && bot.opp) send(bot.opp, { t: 'opp', score: res.score, board: res.board.flat(), streak: res.streak });
+    botTakeTurn(bot, match);
+  }, delay);
 }
 
 wss.on('connection', (ws) => {
@@ -461,9 +548,21 @@ wss.on('connection', (ws) => {
       if (ws.match && !ws.match.ended) endMatch(ws.match, 'leave', ws.opp, ws);
       if (ws.opp) { ws.opp.opp = null; ws.opp = null; }
       ws.match = null; ws.game = null;
+      if (ws.botTimer) { clearTimeout(ws.botTimer); ws.botTimer = null; }
       if (!queue.includes(ws)) queue.push(ws);
       send(ws, { t: 'queued' });
       tryMatch();
+      // Kuyrukta birkaç saniye içinde gerçek bir rakip çıkmazsa, görünmez bir bot
+      // devreye girip oyuncuyu bekletmeden maça başlatır.
+      if (!ws.match) {
+        const delay = BOT_FALLBACK_MIN_MS + Math.random() * (BOT_FALLBACK_MAX_MS - BOT_FALLBACK_MIN_MS);
+        ws.botTimer = setTimeout(() => {
+          ws.botTimer = null;
+          if (ws.match || !queue.includes(ws) || ws.readyState !== WebSocket.OPEN) return;
+          queue = queue.filter(w => w !== ws);
+          startMatchBetween(ws, createBotOpponent());
+        }, delay);
+      }
 
       // --- multiplayer: yerleştirme artık sunucuda doğrulanıp hesaplanıyor ---
     } else if (msg.t === 'place') {
@@ -871,6 +970,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     queue = queue.filter(w => w !== ws);
     clearMoveTimer(ws);
+    if (ws.botTimer) { clearTimeout(ws.botTimer); ws.botTimer = null; }
     if (ws.pid && pidToWs.get(ws.pid) === ws) pidToWs.delete(ws.pid);
     if (ws.pendingChallengeTo) { ws.pendingChallengeTo.pendingChallengeFrom = null; ws.pendingChallengeTo = null; }
     if (ws.pendingChallengeFrom) { ws.pendingChallengeFrom.pendingChallengeTo = null; ws.pendingChallengeFrom = null; }
